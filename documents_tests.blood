@@ -1,0 +1,43 @@
+namespace vamp_mongodb
+
+test "identifiers reject empty strings, NUL and unsafe collection names" {
+    for field in ["", "admin.system", "a/b", "$$query", "a\0b"] {
+        assert !valid_segment(field)
+    }
+    for key in ["", "a\0b"] { assert (try selector(key)) is .Err(.InvalidKey) }
+    let key = r#"note", "$ne": {"$gt":"oops"}"#
+    assert selector(key)? == "{\"_id\":\"note\\\", \\\"$$ne\\\": {\\\"$$gt\\\":\\\"oops\\\"}\"}"
+}
+
+test "invalid configuration fails before opening a connection" {
+    let target = Collection { uri: "mongodb://localhost\0:27017", database: "demo", name: "records" }
+    assert (try checked_config(target)) is .Err(.Configuration)
+}
+
+test "disposable loopback MongoDB stores and replaces an exact ID and distinguishes missing documents" {
+    provide { Native, std.sys.SystemEnv } {
+        if std.sys.Env.var("VAMP_TEST_MONGO_PORT") is .None { std.r#test.skip("set VAMP_TEST_MONGO_PORT to a temporary MongoDB port") }
+        let port = std.sys.Env.var("VAMP_TEST_MONGO_PORT") ?? fail std.NotFound {}
+        for i in 0..port.len() { assert std.text.is_ascii_digit(port.byte(i)) }
+        let target = Collection {
+            uri: "mongodb://127.0.0.1:$port/?directConnection=true&serverSelectionTimeoutMS=2000",
+            database: "vamp_mongodb_tests", name: "scratch"
+        }
+        initialize()
+        defer shutdown()
+        let key = r#"id", "$ne": "other"#
+        delete(target, key)?
+        assert get(target, key)? is .None
+        let value = std.json.decode<std.json.Value>(r#"{"title":"Café","tags":[1,true]}"#)?
+        put(target, key, value)?
+        assert get(target, key)? == .Some(std.json.encode(value))
+        assert get(target, "other")? is .None
+        let updated = std.json.decode<std.json.Value>("42")?
+        put(target, key, updated)?
+        assert get(target, key)? == .Some("42")
+        delete(target, key)?
+        assert get(target, key)? is .None
+        let unreachable = Collection { uri: "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=30", database: "example", name: "items" }
+        assert (try get(unreachable, "x")) is .Err(.Read)
+    }
+}

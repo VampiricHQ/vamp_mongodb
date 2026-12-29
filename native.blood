@@ -1,0 +1,24 @@
+namespace vamp_mongodb
+
+// On the supported 64-bit ABI pointers are u64. All handles remain inside
+// the module. A cursor's document is borrowed until the cursor is advanced.
+pub shareable extern service Native {
+    priv fn init() = "mongoc_init"
+    priv fn cleanup() = "mongoc_cleanup"
+    priv fn uri(@ptr text: [u8], error: u64) -> u64 = "mongoc_uri_new_with_error"
+    priv fn release_uri(uri: u64) = "mongoc_uri_destroy"
+    priv fn client(uri: u64) -> u64 = "mongoc_client_new_from_uri"
+    priv fn close(client: u64) = "mongoc_client_destroy"
+    priv fn collection(client: u64, @ptr db: [u8], @ptr name: [u8]) -> u64 = "mongoc_client_get_collection"
+    priv fn release(collection: u64) = "mongoc_collection_destroy"
+    priv fn replace(collection: u64, filter: u64, value: u64, options: u64, reply: u64, error: u64) -> bool = "mongoc_collection_replace_one"
+    priv fn remove(collection: u64, filter: u64, options: u64, reply: u64, error: u64) -> bool = "mongoc_collection_delete_one"
+    priv fn find(collection: u64, filter: u64, options: u64, prefs: u64) -> u64 = "mongoc_collection_find_with_opts"
+    priv fn next(cursor: u64, @ptr mut result: [u64]) -> bool = "mongoc_cursor_next"
+    priv fn failed(cursor: u64, error: u64) -> bool = "mongoc_cursor_error"
+    priv fn release_cursor(cursor: u64) = "mongoc_cursor_destroy"
+    priv fn bson(@ptr text: [u8], size: i64, error: u64) -> u64 = "bson_new_from_json"
+    priv fn free_doc(doc: u64) = "bson_destroy"
+    priv fn json(doc: u64, @ptr mut size: [u64]) -> Option<std.ffi.CStr> = "bson_as_relaxed_extended_json"
+    priv fn free_json(text: std.ffi.CStr) = "bson_free"
+}

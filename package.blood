@@ -1,0 +1,16 @@
+Package {
+    name: "vamp_mongodb"
+    version: "0.0.1"
+    caps: []
+    test_caps: [.Env]
+    ffi: Ffi {
+        symbols: [
+            "mongoc_init", "mongoc_cleanup", "mongoc_uri_new_with_error", "mongoc_uri_destroy",
+            "mongoc_client_new_from_uri", "mongoc_client_destroy", "mongoc_client_get_collection",
+            "mongoc_collection_destroy", "mongoc_collection_replace_one", "mongoc_collection_delete_one",
+            "mongoc_collection_find_with_opts", "mongoc_cursor_next", "mongoc_cursor_error", "mongoc_cursor_destroy",
+            "bson_new_from_json", "bson_destroy", "bson_as_relaxed_extended_json", "bson_free"
+        ]
+        common: Link { libs: ["mongoc2", "bson2"] }
+    }
+}
