@@ -1,0 +1,42 @@
+namespace vamp_mongodb
+
+test "query keys preserve declared order and enforce pagination bounds" {
+    let order: Vec<Order> = [.{ field: "points", descending: true }, .{ field: "id" }]
+    assert keys(order)? == r#"{"value.points":-1,"value.id":1}"#
+    assert (try keys([])) is .Err(.Configuration)
+    assert (try keys([.{field: "id"}, .{field: "id"}])) is .Err(.Configuration)
+    assert (try keys([.{field: "$$set"}])) is .Err(.Configuration)
+    assert (try options(order, 0, 0)) is .Err(.Configuration)
+    assert (try options(order, 0, 101)) is .Err(.Configuration)
+    assert (try options(order, 1_000_001, 10)) is .Err(.Configuration)
+}
+
+// Called inside the suite's single driver initialization and shutdown.
+priv fn query_checks(target: Collection)
+    needs { Native, std.r#test.Asserts } fails { Error, std.json.Bad } {
+    let first = std.json.decode<std.json.Value>(r#"{"id":7,"points":0}"#)?
+    let other = std.json.decode<std.json.Value>(r#"{"id":42,"points":0}"#)?
+    let all = std.json.decode<std.json.Value>("{}")?
+    let guard = std.json.decode<std.json.Value>(r#"{"value.points":0}"#)?
+    let change = std.json.decode<std.json.Value>(r#"{"$inc":{"value.points":1}}"#)?
+    put(target, "a", first)?
+    put(target, "b", other)?
+    let order: Vec<Order> = [.{ field: "points", descending: true }, .{ field: "id" }]
+    provide { Open(target) } {
+        Documents.index("rank", order, false)?
+        Documents.index("rank", order, false)?
+        assert Documents.find(all, order, 0, 1)? == [std.json.encode(first)]
+        assert Documents.find(all, order, 1, 1)? == [std.json.encode(other)]
+        for _ in 0..2 { Documents.update_one("b", guard, change)? }
+        let ranked = Documents.find(all, order, 0, 2)?
+        assert ranked == [r#"{"id":42,"points":1}"#, std.json.encode(first)]
+        assert Documents.find(guard, order, 0, 2)? == [std.json.encode(first)]
+        assert (try Documents.update_one("a", .Null, change)) is .Err(.Document)
+        assert (try Documents.find(.Null, order, 0, 1)) is .Err(.Document)
+    }
+    provide { Open(target) } {
+        assert Documents.find(all, order, 0, 1)? == [r#"{"id":42,"points":1}"#]
+    }
+    delete(target, "a")?
+    delete(target, "b")?
+}

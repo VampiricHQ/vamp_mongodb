@@ -2,7 +2,7 @@ namespace vamp_mongodb
 
 pub struct Collection { uri: str, database: str, name: str }
 @derive(Copy, Eq, Show)
-pub enum Error { Configuration, InvalidKey, Document, TooLarge, Connection, Read, Write }
+pub enum Error { Configuration, InvalidKey, Document, TooLarge, Connection, Read, Write, Busy, Transaction, UnknownCommit }
 
 // Process owner calls this pair once, outside all worker lifetimes.
 pub fn initialize() needs { Native } { Native.init() }
@@ -39,8 +39,8 @@ priv fn document(source: str) -> u64 needs { Native } fails { Error } {
 
 priv enum Action { Replace(str), Find, Delete }
 
-priv fn lookup(collection: u64, filter: u64) -> Option<str> needs { Native } fails { Error } {
-    let cursor = Native.find(collection, filter, 0, 0)
+priv fn lookup(collection: u64, filter: u64, options: u64 = 0) -> Option<str> needs { Native } fails { Error } {
+    let cursor = Native.find(collection, filter, options, 0)
     if cursor == 0 { fail Error.Read }
     defer Native.release_cursor(cursor)
     let result = [0u64]
@@ -48,14 +48,22 @@ priv fn lookup(collection: u64, filter: u64) -> Option<str> needs { Native } fai
         if Native.failed(cursor, 0) { fail Error.Read }
         return .None
     }
-    if result[0] == 0 { fail Error.Read }
+    .Some(read_value(result[0])?)
+}
+
+priv fn json_text(doc: u64) -> str needs { Native } fails { Error } {
+    if doc == 0 { fail Error.Read }
     let size = [0u64]
-    let raw = Native.json(result[0], mut size) ?? fail Error.Document
+    let raw = Native.json(doc, mut size) ?? fail Error.Document
     defer Native.free_json(raw)
     if size[0] > 8_388_608 { fail Error.TooLarge }
-    let text = raw.to_str() ?? fail Error.Document
+    raw.to_str() ?? fail Error.Document
+}
+
+priv fn read_value(doc: u64) -> str needs { Native } fails { Error } {
+    let text = json_text(doc)?
     let record = std.json.decode<Record>(text) ?? fail Error.Document
-    .Some(std.json.encode(record.value))
+    std.json.encode(record.value)
 }
 
 @derive(std.Json)

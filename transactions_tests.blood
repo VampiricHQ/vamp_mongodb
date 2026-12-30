@@ -1,0 +1,50 @@
+namespace vamp_mongodb
+
+test "pool capacity rejects empty and excessive pools" {
+    assert (try pool_config("mongodb://127.0.0.1:27017", "sample", 0)) is .Err(.Configuration)
+    assert (try pool_config("mongodb://127.0.0.1:27017", "sample", 65)) is .Err(.Configuration)
+    pool_config("mongodb://127.0.0.1:27017", "sample", 1)?
+    pool_config("mongodb://127.0.0.1:27017", "sample", 64)?
+}
+
+// Called inside the driver's one initialization lifetime. The launcher creates
+// the disposable single-member replica and requests this test explicitly.
+priv fn transaction_checks(port: str) needs { Native } fails { Error } {
+    let uri = "mongodb://127.0.0.1:$port/?directConnection=true&replicaSet=vamp_preflight&readConcernLevel=majority&w=majority&journal=true&retryWrites=false&serverSelectionTimeoutMS=5000"
+    let before = std.json.decode<std.json.Value>(r#"{"score":3}"#) ?? fail Error.Document
+    let after = std.json.decode<std.json.Value>(r#"{"score":4}"#) ?? fail Error.Document
+    let stories = "stories"
+    let votes = "votes"
+    provide { Pooled(uri, "vamp_mongodb_tests", 1) } {
+        provide { Checkout(false) } {
+            require_durability(Session.info()?)?
+            Session.put(stories, "42", before)?
+            Session.put(votes, "11:42", before)?
+        }
+        provide { Checkout(true) } {
+            Session.put(stories, "42", after)?
+            Session.put(votes, "11:42", after)?
+            Session.rollback()?
+            assert (try Session.commit()) is .Err(.Transaction)
+        }
+        provide { Checkout(true) } {
+            assert Session.get(stories, "42")? == .Some(std.json.encode(before))
+            assert Session.get(votes, "11:42")? == .Some(std.json.encode(before))
+            Session.put(stories, "42", after)?
+            assert (try Session.insert(votes, "11:42", after)) is .Err(.Write)
+            assert (try Session.commit()) is .Err(.Transaction)
+        }
+        provide { Checkout(true) } {
+            assert Session.get(stories, "42")? == .Some(std.json.encode(before))
+            Session.put(stories, "42", after)?
+            Session.put(votes, "11:42", after)?
+            Session.commit()?
+        }
+    }
+    provide { Pooled(uri, "vamp_mongodb_tests", 1), Checkout(false) } {
+        assert Session.get(stories, "42")? == .Some(std.json.encode(after))
+        assert Session.get(votes, "11:42")? == .Some(std.json.encode(after))
+        Session.delete(stories, "42")?
+        Session.delete(votes, "11:42")?
+    }
+}

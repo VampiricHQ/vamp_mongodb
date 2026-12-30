@@ -37,6 +37,8 @@ test "disposable loopback MongoDB stores and replaces an exact ID and distinguis
         assert get(target, key)? == .Some("42")
         delete(target, key)?
         assert get(target, key)? is .None
+        query_checks(Collection { uri: target.uri.clone(), database: target.database.clone(), name: "queries" })?
+        if std.sys.Env.var("VAMP_TEST_MONGO_REPLICA") is .Some("1") { transaction_checks(port)? }
         let unreachable = Collection { uri: "mongodb://127.0.0.1:1/?serverSelectionTimeoutMS=30", database: "example", name: "items" }
         assert (try get(unreachable, "x")) is .Err(.Read)
     }
