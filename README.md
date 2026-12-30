@@ -7,7 +7,7 @@ A small Blood 0.0.24 document connector for MongoDB. Store, fetch, replace or re
 Install the 64-bit MongoDB C Driver 2.x development libraries (`libmongoc2` and `libbson2`) on the build and runtime hosts. Review the native dependency before granting FFI access. The connector is implemented in Blood. The native library can open network connections and read system configuration outside Blood's capability checks.
 
 ```sh
-blood pkg add github:maplepreneur/vamp_mongodb@v0.0.1 --allow-ffi
+blood pkg add github:VampiricHQ/vamp_mongodb@v0.0.1 --allow-ffi
 ```
 
 ## Store a public catalog entry
@@ -65,6 +65,6 @@ The development API adds a bounded client pool, checked-out sessions and multi-d
 
 Install `Native` once around the program. Call `initialize()` before creating pools and call `shutdown()` after every client has returned and all pools have closed. Provide `Pooled(uri, database, capacity)` at process level. A task can provide `Checkout(false)` for normal operations or `Checkout(true)` for a snapshot transaction. The pool accepts 1–64 clients. A full pool reports `.Busy` without waiting.
 
-Inside a checkout use `Session.index`, `Session.find`, `Session.insert`, `Session.get` and `Session.update_one` with server-defined keys and predicates. Call `Session.commit()` explicitly. Leaving a transaction without committing aborts it. A failed write prevents a partial commit. Treat `.UnknownCommit` as an instruction to read the durable application record on a new checkout before deciding whether to retry. See [usage in Nightwire](https://github.com/maplepreneur/nightwire/tree/5f4dd4a93c2742e842fc3e9961edf0e295928862/mongodb).
+Inside a checkout use `Session.index`, `Session.find`, `Session.insert`, `Session.get` and `Session.update_one` with server-defined keys and predicates. Call `Session.commit()` explicitly. Leaving a transaction without committing aborts it. A failed write prevents a partial commit. Treat `.UnknownCommit` as an instruction to read the durable application record on a new checkout before deciding whether to retry. See [usage in Nightwire](https://github.com/VampiricHQ/nightwire/tree/5f4dd4a93c2742e842fc3e9961edf0e295928862/mongodb).
 
 To test with a local Docker daemon and cached `mongo:8.0` image, run `(cd replica && blood run replica.main --frozen)`. The [launcher](replica/main.blood) creates and initializes a temporary replica, runs the native tests, and removes the container. Use the supplied loopback port only for this disposable fixture.
