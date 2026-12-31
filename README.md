@@ -4,6 +4,8 @@ A small Blood 0.0.24 document connector for MongoDB. Store, fetch, replace or re
 
 ## Install
 
+The CLI skips the [local setup](https://github.com/VampiricHQ/web/blob/main/CONTRIBUTING.md#extension-setup) prompt because [setup.blood](setup.blood) declares no tasks. Configure the connection and collection in your app.
+
 Install the 64-bit MongoDB C Driver 2.x development libraries (`libmongoc2` and `libbson2`) on the build and runtime hosts. Review the native dependency before granting FFI access. The connector is implemented in Blood. The native library can open network connections and read system configuration outside Blood's capability checks.
 
 ```sh
